@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TableTop Simulator - Lobby</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            position: relative;
+            overflow-x: hidden;
+        }
+
+        .background-slideshow {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+        }
+
+        .background-slideshow-container {
+            display: flex;
+            gap: 30px;
+            animation: scrollBackground 60s linear infinite;
+            padding: 40px 0;
+        }
+
+        .background-slide {
+            width: 300px;
+            height: 400px;
+            opacity: 0.3;
+            background-size: contain;
+            background-position: center;
+            background-repeat: no-repeat;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            flex-shrink: 0;
+        }
+
+        @keyframes scrollBackground {
+            0% {
+                transform: translateX(0);
+            }
+            100% {
+                transform: translateX(calc(-330px * 10));
+            }
+        }
+
+        .background-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, rgba(102, 126, 234, 0.7) 0%, rgba(118, 75, 162, 0.7) 100%);
+            z-index: -1;
+        }
+
+        .header {
+            background: white;
+            border-radius: 15px;
+            padding: 20px 30px;
+            margin-bottom: 20px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .header h1 {
+            color: #667eea;
+            font-size: 1.8rem;
+        }
+
+        .user-info {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .username {
+            font-weight: 600;
+            color: #333;
+        }
+
+        .logout-btn {
+            padding: 10px 20px;
+            background: #dc3545;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s;
+        }
+
+        .logout-btn:hover {
+            background: #c82333;
+            transform: translateY(-2px);
+        }
+
+        .container {
+            background: white;
+            border-radius: 15px;
+            padding: 40px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+            max-width: 800px;
+            margin: 0 auto;
+        }
+
+        .welcome {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+
+        .welcome h2 {
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 2rem;
+        }
+
+        .welcome p {
+            color: #666;
+            font-size: 1.1rem;
+        }
+
+        .action-buttons {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-top: 30px;
+        }
+
+        .action-btn {
+            padding: 30px;
+            border: none;
+            border-radius: 15px;
+            font-size: 1.3rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            color: white;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+        }
+
+        .action-btn:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+        }
+
+        .action-btn:active {
+            transform: translateY(-2px);
+        }
+
+        .host-btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+
+        .join-btn {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+        }
+
+        .action-btn-icon {
+            font-size: 3rem;
+            margin-bottom: 15px;
+            display: block;
+        }
+
+        /* Modal Styles */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            animation: fadeIn 0.3s;
+        }
+
+        .modal.show {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .modal-content {
+            background: white;
+            border-radius: 20px;
+            padding: 40px;
+            max-width: 500px;
+            width: 90%;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            animation: slideUp 0.3s;
+            position: relative;
+        }
+
+        @keyframes slideUp {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .modal-header {
+            margin-bottom: 25px;
+        }
+
+        .modal-header h2 {
+            color: #333;
+            font-size: 1.8rem;
+            margin-bottom: 5px;
+        }
+
+        .close-btn {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: none;
+            border: none;
+            font-size: 2rem;
+            cursor: pointer;
+            color: #999;
+            transition: color 0.3s;
+            width: 40px;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .close-btn:hover {
+            color: #333;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            color: #333;
+            font-weight: 500;
+            font-size: 0.95rem;
+        }
+
+        .form-group input {
+            width: 100%;
+            padding: 12px 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 1rem;
+            transition: all 0.3s;
+        }
+
+        .form-group input:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .error-message {
+            background: #fee;
+            color: #c33;
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            display: none;
+            font-size: 0.9rem;
+            border: 1px solid #fcc;
+        }
+
+        .error-message.show {
+            display: block;
+            animation: shake 0.5s;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-10px); }
+            75% { transform: translateX(10px); }
+        }
+
+        .success-message {
+            background: #efe;
+            color: #3c3;
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            display: none;
+            font-size: 0.9rem;
+            border: 1px solid #cfc;
+        }
+
+        .success-message.show {
+            display: block;
+        }
+
+        .modal-btn {
+            width: 100%;
+            padding: 14px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin-top: 10px;
+        }
+
+        .modal-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .modal-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top-color: white;
+            animation: spin 0.8s linear infinite;
+            margin-right: 10px;
+            vertical-align: middle;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .optional-label {
+            color: #999;
+            font-size: 0.85rem;
+            font-style: italic;
+        }
+
+        @media (max-width: 600px) {
+            .action-buttons {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Background Slideshow -->
+    <div class="background-slideshow" id="backgroundSlideshow">
+        <div class="background-slideshow-container">
+            <div class="background-slide" style="background-image: url('/pictures/machi_koro.jpeg');"></div>
+            <div class="background-slide" style="background-image: url('/pictures/catan.jpeg');"></div>
+            <div class="background-slide" style="background-image: url('/pictures/splendor.jpeg');"></div>
+            <div class="background-slide" style="background-image: url('/pictures/root.jpeg');"></div>
+            <div class="background-slide" style="background-image: url('/pictures/citadel.jpeg');"></div>
+            <div class="background-slide" style="background-image: url('/pictures/modern_art.jpeg');"></div>
+            <div class="background-slide" style="background-image: url('/pictures/las_vegas.jpeg');"></div>
+            <div class="background-slide" style="background-image: url('/pictures/manila.jpeg');"></div>
+            <div class="background-slide" style="background-image: url('/pictures/abraca.jpeg');"></div>
+            <div class="background-slide" style="background-image: url('/pictures/the_gang.jpeg');"></div>
+            <!-- Duplicate for seamless loop -->
+            <div class="background-slide" style="background-image: url('/pictures/machi_koro.jpeg');"></div>
+            <div class="background-slide" style="background-image: url('/pictures/catan.jpeg');"></div>
+        </div>
+    </div>
+    <div class="background-overlay"></div>
+
+    <div class="header">
+        <h1>🎲 TableTop Simulator</h1>
+        <div class="user-info">
+            <span class="username" id="username">Loading...</span>
+            <button class="logout-btn" onclick="handleLogout()">Logout</button>
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="welcome">
+            <h2>Welcome to the Lobby!</h2>
+            <p>Choose an option to start playing</p>
+        </div>
+
+        <div class="action-buttons">
+            <button class="action-btn host-btn" onclick="openHostModal()">
+                <span class="action-btn-icon">🏠</span>
+                Host a Room
+            </button>
+            <button class="action-btn join-btn" onclick="openJoinModal()">
+                <span class="action-btn-icon">🔍</span>
+                Join a Room
+            </button>
+        </div>
+    </div>
+
+    <!-- Host Room Modal -->
+    <div id="hostModal" class="modal">
+        <div class="modal-content">
+            <button class="close-btn" onclick="closeHostModal()">&times;</button>
+            <div class="modal-header">
+                <h2>🏠 Host a Room</h2>
+                <p>Create a new game room</p>
+            </div>
+            <form id="hostForm" onsubmit="handleHostRoom(event)">
+                <div class="error-message" id="hostError"></div>
+                <div class="success-message" id="hostSuccess"></div>
+                
+                <div class="form-group">
+                    <label for="roomName">Room Name *</label>
+                    <input type="text" id="roomName" name="roomName" required autocomplete="off" placeholder="Enter room name">
+                </div>
+
+                <div class="form-group">
+                    <label for="roomPassword">Password <span class="optional-label">(optional)</span></label>
+                    <input type="password" id="roomPassword" name="roomPassword" autocomplete="new-password" placeholder="Leave empty for no password">
+                </div>
+
+                <button type="submit" class="modal-btn" id="hostBtn">
+                    <span id="hostBtnText">Create Room</span>
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Join Room Modal -->
+    <div id="joinModal" class="modal">
+        <div class="modal-content">
+            <button class="close-btn" onclick="closeJoinModal()">&times;</button>
+            <div class="modal-header">
+                <h2>🔍 Join a Room</h2>
+                <p>Enter the room name to join</p>
+            </div>
+            <form id="joinForm" onsubmit="handleJoinRoom(event)">
+                <div class="error-message" id="joinError"></div>
+                <div class="success-message" id="joinSuccess"></div>
+                
+                <div class="form-group">
+                    <label for="joinRoomName">Room Name *</label>
+                    <input type="text" id="joinRoomName" name="joinRoomName" required autocomplete="off" placeholder="Enter room name">
+                </div>
+
+                <div class="form-group" id="passwordGroup" style="display: none;">
+                    <label for="joinPassword">Password *</label>
+                    <input type="password" id="joinPassword" name="joinPassword" autocomplete="off" placeholder="Enter room password">
+                </div>
+
+                <button type="submit" class="modal-btn" id="joinBtn">
+                    <span id="joinBtnText">Join Room</span>
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        let currentRoom = null;
+
+        // Check authentication status
+        window.addEventListener('DOMContentLoaded', async () => {
+            try {
+                const response = await fetch('/api/auth/status', {
+                    credentials: 'include'
+                });
+                const data = await response.json();
+                
+                if (!data.authenticated) {
+                    window.location.href = '/';
+                    return;
+                }
+
+                document.getElementById('username').textContent = data.user.username;
+            } catch (error) {
+                console.error('Auth check error:', error);
+                window.location.href = '/';
+            }
+        });
+
+        async function handleLogout() {
+            try {
+                const response = await fetch('/api/logout', {
+                    method: 'POST',
+                    credentials: 'include'
+                });
+                const data = await response.json();
+                
+                if (data.success) {
+                    window.location.href = '/';
+                }
+            } catch (error) {
+                console.error('Logout error:', error);
+            }
+        }
+
+        // Host Room Functions
+        function openHostModal() {
+            document.getElementById('hostModal').classList.add('show');
+            document.getElementById('roomName').focus();
+        }
+
+        function closeHostModal() {
+            document.getElementById('hostModal').classList.remove('show');
+            document.getElementById('hostForm').reset();
+            clearMessages('host');
+        }
+
+        function showError(form, message) {
+            const errorEl = document.getElementById(form + 'Error');
+            errorEl.textContent = message;
+            errorEl.classList.add('show');
+            setTimeout(() => errorEl.classList.remove('show'), 5000);
+        }
+
+        function showSuccess(form, message) {
+            const successEl = document.getElementById(form + 'Success');
+            successEl.textContent = message;
+            successEl.classList.add('show');
+        }
+
+        function clearMessages(form) {
+            const errorEl = document.getElementById(form + 'Error');
+            const successEl = document.getElementById(form + 'Success');
+            errorEl.classList.remove('show');
+            successEl.classList.remove('show');
+            errorEl.textContent = '';
+            successEl.textContent = '';
+        }
+
+        function setLoading(buttonId, isLoading) {
+            const btn = document.getElementById(buttonId);
+            const btnText = document.getElementById(buttonId.replace('Btn', 'BtnText'));
+            if (isLoading) {
+                btn.disabled = true;
+                btnText.innerHTML = '<span class="loading"></span>Processing...';
+            } else {
+                btn.disabled = false;
+                if (buttonId === 'hostBtn') {
+                    btnText.textContent = 'Create Room';
+                } else {
+                    btnText.textContent = 'Join Room';
+                }
+            }
+        }
+
+        async function handleHostRoom(event) {
+            event.preventDefault();
+            clearMessages('host');
+
+            const roomName = document.getElementById('roomName').value.trim();
+            const password = document.getElementById('roomPassword').value.trim();
+
+            if (!roomName) {
+                showError('host', 'Room name is required');
+                return;
+            }
+
+            setLoading('hostBtn', true);
+
+            try {
+                const response = await fetch('/api/rooms/create', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ 
+                        roomName,
+                        password: password || undefined
+                    }),
+                    credentials: 'include'
+                });
+
+                const data = await response.json();
+
+                if (response.ok && data.success) {
+                    showSuccess('host', `Room "${data.room.roomName}" created successfully!`);
+                    currentRoom = data.room;
+                    setTimeout(() => {
+                        // Redirect to room page (you can create this later)
+                        window.location.href = `/room/${data.room.id}`;
+                    }, 1500);
+                } else {
+                    showError('host', data.error || 'Failed to create room. Please try again.');
+                    setLoading('hostBtn', false);
+                }
+            } catch (error) {
+                console.error('Host room error:', error);
+                showError('host', 'Network error. Please try again.');
+                setLoading('hostBtn', false);
+            }
+        }
+
+        // Join Room Functions
+        function openJoinModal() {
+            document.getElementById('joinModal').classList.add('show');
+            document.getElementById('joinRoomName').focus();
+            document.getElementById('passwordGroup').style.display = 'none';
+            document.getElementById('joinPassword').value = '';
+        }
+
+        function closeJoinModal() {
+            document.getElementById('joinModal').classList.remove('show');
+            document.getElementById('joinForm').reset();
+            document.getElementById('passwordGroup').style.display = 'none';
+            clearMessages('join');
+        }
+
+        async function handleJoinRoom(event) {
+            event.preventDefault();
+            clearMessages('join');
+
+            const roomName = document.getElementById('joinRoomName').value.trim();
+            const password = document.getElementById('joinPassword').value.trim();
+
+            if (!roomName) {
+                showError('join', 'Please enter a room name');
+                return;
+            }
+
+            setLoading('joinBtn', true);
+
+            try {
+                const response = await fetch('/api/rooms/join', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ 
+                        roomName,
+                        password: password || undefined
+                    }),
+                    credentials: 'include'
+                });
+
+                const data = await response.json();
+
+                if (response.ok && data.success) {
+                    showSuccess('join', 'Successfully joined the room!');
+                    currentRoom = data.room;
+                    setTimeout(() => {
+                        // Redirect to room page
+                        window.location.href = `/room/${data.room.id}`;
+                    }, 1500);
+                } else {
+                    if (response.status === 401 && data.error === 'Password required') {
+                        // Show password field if room requires password
+                        document.getElementById('passwordGroup').style.display = 'block';
+                        document.getElementById('joinPassword').focus();
+                        setLoading('joinBtn', false);
+                    } else {
+                        showError('join', data.error || 'Failed to join room. Please try again.');
+                        setLoading('joinBtn', false);
+                    }
+                }
+            } catch (error) {
+                console.error('Join room error:', error);
+                showError('join', 'Network error. Please try again.');
+                setLoading('joinBtn', false);
+            }
+        }
+
+        // Close modals when clicking outside
+        window.onclick = function(event) {
+            const hostModal = document.getElementById('hostModal');
+            const joinModal = document.getElementById('joinModal');
+            if (event.target === hostModal) {
+                closeHostModal();
+            }
+            if (event.target === joinModal) {
+                closeJoinModal();
+            }
+        }
+
+        // Background slideshow is now handled by CSS animation
+        // No JavaScript needed for the scrolling effect
+    </script>
+</body>
+</html>

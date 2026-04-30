@@ -1,0 +1,791 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TableTop Simulator - Room</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .header {
+            background: white;
+            border-radius: 15px;
+            padding: 20px 30px;
+            margin-bottom: 20px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .header h1 {
+            color: #667eea;
+            font-size: 1.8rem;
+        }
+
+        .container {
+            background: white;
+            border-radius: 15px;
+            padding: 40px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+
+        .room-info {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .room-info h2 {
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 2rem;
+        }
+
+        .room-name {
+            font-size: 1.5rem;
+            color: #667eea;
+            font-weight: 600;
+            margin: 20px 0;
+        }
+
+        .selected-game {
+            font-size: 1.1rem;
+            color: #666;
+            margin-top: 10px;
+        }
+
+        .selected-game strong {
+            color: #667eea;
+        }
+
+        .back-btn {
+            padding: 10px 20px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s;
+            text-decoration: none;
+            display: inline-block;
+        }
+
+        .back-btn:hover {
+            background: #5568d3;
+            transform: translateY(-2px);
+        }
+
+        .room-content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            margin-top: 30px;
+        }
+
+        .players-section, .host-controls-section {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 25px;
+        }
+
+        .section-title {
+            font-size: 1.3rem;
+            color: #333;
+            margin-bottom: 20px;
+            font-weight: 600;
+        }
+
+        .players-list {
+            list-style: none;
+        }
+
+        .player-item {
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+        }
+
+        .player-item.host {
+            border-left: 4px solid #667eea;
+        }
+
+        .player-name {
+            font-weight: 500;
+            color: #333;
+        }
+
+        .player-name.host-label::after {
+            content: " (Host)";
+            color: #667eea;
+            font-size: 0.9rem;
+        }
+
+        .kick-btn {
+            padding: 6px 12px;
+            background: #dc3545;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            transition: all 0.3s;
+        }
+
+        .kick-btn:hover {
+            background: #c82333;
+            transform: scale(1.05);
+        }
+
+        .host-controls {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .host-btn {
+            padding: 15px 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 1rem;
+            transition: all 0.3s;
+        }
+
+        .host-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .host-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        /* Modal Styles */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            animation: fadeIn 0.3s;
+        }
+
+        .modal.show {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .modal-content {
+            background: white;
+            border-radius: 20px;
+            padding: 40px;
+            max-width: 500px;
+            width: 90%;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            animation: slideUp 0.3s;
+            position: relative;
+        }
+
+        @keyframes slideUp {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .modal-header {
+            margin-bottom: 25px;
+        }
+
+        .modal-header h2 {
+            color: #333;
+            font-size: 1.8rem;
+            margin-bottom: 5px;
+        }
+
+        .close-btn {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: none;
+            border: none;
+            font-size: 2rem;
+            cursor: pointer;
+            color: #999;
+            transition: color 0.3s;
+            width: 40px;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .close-btn:hover {
+            color: #333;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            color: #333;
+            font-weight: 500;
+            font-size: 0.95rem;
+        }
+
+        .form-group select,
+        .form-group input {
+            width: 100%;
+            padding: 12px 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 1rem;
+            transition: all 0.3s;
+        }
+
+        .form-group select:focus,
+        .form-group input:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .error-message {
+            background: #fee;
+            color: #c33;
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            display: none;
+            font-size: 0.9rem;
+            border: 1px solid #fcc;
+        }
+
+        .error-message.show {
+            display: block;
+        }
+
+        .success-message {
+            background: #efe;
+            color: #3c3;
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            display: none;
+            font-size: 0.9rem;
+            border: 1px solid #cfc;
+        }
+
+        .success-message.show {
+            display: block;
+        }
+
+        .modal-btn {
+            width: 100%;
+            padding: 14px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin-top: 10px;
+        }
+
+        .modal-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .modal-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        @media (max-width: 768px) {
+            .room-content {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🎲 TableTop Simulator</h1>
+        <button onclick="leaveRoom()" class="back-btn">← Back to Lobby</button>
+    </div>
+
+    <div class="container">
+        <div class="room-info">
+            <h2>Room</h2>
+            <p class="room-name" id="roomName">Loading...</p>
+            <p class="selected-game" id="selectedGame">No game selected</p>
+        </div>
+
+        <div class="room-content">
+            <div class="players-section">
+                <h3 class="section-title">👥 Players</h3>
+                <ul class="players-list" id="playersList">
+                    <li>Loading...</li>
+                </ul>
+            </div>
+
+            <div class="host-controls-section" id="hostControls" style="display: none;">
+                <h3 class="section-title">⚙️ Host Controls</h3>
+                <div class="host-controls">
+                    <button class="host-btn" onclick="openGameModal()">🎮 Select Game</button>
+                    
+                    <!-- Game Requirements Info -->
+                    <div id="gameRequirements" style="display: none; margin-top: 20px; padding: 15px; background: #e3f2fd; border-radius: 8px; border-left: 4px solid #2196f3;">
+                        <p style="color: #1976d2; font-weight: 600; margin-bottom: 8px;">Game Requirements:</p>
+                        <p id="requirementsText" style="color: #333; font-size: 0.9rem; margin: 0;"></p>
+                    </div>
+                    
+                    <!-- Start Game Button -->
+                    <button class="host-btn" id="startGameBtn" style="display: none; margin-top: 15px; background: linear-gradient(135deg, #4caf50 0%, #45a049 100%);" onclick="handleStartGame()">
+                        ▶️ Start Game
+                    </button>
+                    
+                    <p style="color: #666; font-size: 0.9rem; margin-top: 10px;">
+                        Use the buttons above to manage the room
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Game Selection Modal -->
+    <div id="gameModal" class="modal">
+        <div class="modal-content">
+            <button class="close-btn" onclick="closeGameModal()">&times;</button>
+            <div class="modal-header">
+                <h2>🎮 Select Game</h2>
+                <p>Choose a game to play</p>
+            </div>
+            <form id="gameForm" onsubmit="handleSelectGame(event)">
+                <div class="error-message" id="gameError"></div>
+                <div class="success-message" id="gameSuccess"></div>
+                
+                <div class="form-group">
+                    <label for="gameSelect">Game *</label>
+                    <select id="gameSelect" name="gameSelect" required>
+                        <option value="">-- Select a game --</option>
+                        <option value="Machi Koro">Machi Koro</option>
+                        <option value="Monopoly">Monopoly</option>
+                        <option value="Catan">Catan</option>
+                        <option value="Risk">Risk</option>
+                        <option value="Chess">Chess</option>
+                        <option value="Checkers">Checkers</option>
+                    </select>
+                </div>
+
+                <button type="submit" class="modal-btn" id="selectGameBtn">
+                    <span id="selectGameBtnText">Select Game</span>
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // Get room ID from URL
+        const pathParts = window.location.pathname.split('/');
+        const roomId = pathParts[pathParts.length - 1];
+        let currentRoom = null;
+        let currentUserId = null;
+        let isHost = false;
+
+        // Check authentication and load room info
+        window.addEventListener('DOMContentLoaded', async () => {
+            await loadRoomInfo();
+            // Refresh room info every 3 seconds to keep players list updated
+            setInterval(loadRoomInfo, 3000);
+        });
+
+        async function leaveRoom() {
+            try {
+                const response = await fetch(`/api/rooms/${roomId}/leave`, {
+                    method: 'POST',
+                    credentials: 'include'
+                });
+
+                const data = await response.json();
+
+                if (response.ok && data.success) {
+                    // Redirect to lobby
+                    window.location.href = '/lobby';
+                } else {
+                    alert(data.error || 'Failed to leave room');
+                }
+            } catch (error) {
+                console.error('Leave room error:', error);
+                alert('Network error. Please try again.');
+            }
+        }
+
+        async function loadRoomInfo() {
+            try {
+                // Check auth
+                const authResponse = await fetch('/api/auth/status', {
+                    credentials: 'include'
+                });
+                const authData = await authResponse.json();
+                
+                if (!authData.authenticated) {
+                    window.location.href = '/';
+                    return;
+                }
+
+                currentUserId = authData.user.id;
+
+                // Load room info
+                const roomResponse = await fetch(`/api/rooms/${roomId}`, {
+                    credentials: 'include'
+                });
+                
+                if (roomResponse.ok) {
+                    const roomData = await roomResponse.json();
+                    if (roomData.success) {
+                        currentRoom = roomData.room;
+                        
+                        // If game has started, redirect to game page
+                        if (roomData.room.status === 'in_progress' && roomData.room.gameId) {
+                            window.location.href = `/game/${roomData.room.gameId}`;
+                            return;
+                        }
+                        
+                        updateRoomDisplay(roomData.room);
+                    }
+                } else if (roomResponse.status === 404) {
+                    window.location.href = '/lobby';
+                }
+            } catch (error) {
+                console.error('Error loading room:', error);
+                window.location.href = '/lobby';
+            }
+        }
+
+        // Game requirements mapping (should match backend)
+        const GAME_REQUIREMENTS = {
+            'Machi Koro': { minPlayers: 2, maxPlayers: 4 },
+            'Monopoly': { minPlayers: 2, maxPlayers: 8 },
+            'Catan': { minPlayers: 3, maxPlayers: 4 },
+            'Risk': { minPlayers: 2, maxPlayers: 6 },
+            'Chess': { minPlayers: 2, maxPlayers: 2 },
+            'Checkers': { minPlayers: 2, maxPlayers: 2 }
+        };
+
+        function updateRoomDisplay(room) {
+            // Update room name
+            document.getElementById('roomName').textContent = room.roomName;
+            
+            // Update selected game
+            if (room.selectedGame) {
+                document.getElementById('selectedGame').innerHTML = 
+                    `Selected Game: <strong>${room.selectedGame}</strong>`;
+            } else {
+                document.getElementById('selectedGame').textContent = 'No game selected';
+            }
+
+            // Check if current user is host
+            isHost = room.host.id === currentUserId;
+            
+            // Show/hide host controls
+            const hostControls = document.getElementById('hostControls');
+            hostControls.style.display = isHost ? 'block' : 'none';
+            
+            // Show game requirements and start button if game is selected
+            const gameRequirements = document.getElementById('gameRequirements');
+            const startGameBtn = document.getElementById('startGameBtn');
+            const requirementsText = document.getElementById('requirementsText');
+            
+            if (isHost && room.selectedGame && room.status === 'waiting') {
+                const requirements = GAME_REQUIREMENTS[room.selectedGame];
+                const playerCount = room.players.length;
+                
+                if (requirements) {
+                    gameRequirements.style.display = 'block';
+                    const canStart = playerCount >= requirements.minPlayers && playerCount <= requirements.maxPlayers;
+                    
+                    if (canStart) {
+                        requirementsText.innerHTML = 
+                            `✅ <strong>${playerCount}</strong> player(s) - Ready to start!<br>` +
+                            `Requires: ${requirements.minPlayers}-${requirements.maxPlayers} players`;
+                        requirementsText.style.color = '#2e7d32';
+                        startGameBtn.style.display = 'block';
+                    } else {
+                        if (playerCount < requirements.minPlayers) {
+                            requirementsText.innerHTML = 
+                                `⚠️ <strong>${playerCount}</strong> player(s) - Need ${requirements.minPlayers - playerCount} more<br>` +
+                                `Requires: ${requirements.minPlayers}-${requirements.maxPlayers} players`;
+                            requirementsText.style.color = '#d32f2f';
+                        } else {
+                            requirementsText.innerHTML = 
+                                `⚠️ <strong>${playerCount}</strong> player(s) - Too many players<br>` +
+                                `Requires: ${requirements.minPlayers}-${requirements.maxPlayers} players`;
+                            requirementsText.style.color = '#d32f2f';
+                        }
+                        startGameBtn.style.display = 'none';
+                    }
+                } else {
+                    gameRequirements.style.display = 'none';
+                    startGameBtn.style.display = 'none';
+                }
+            } else {
+                gameRequirements.style.display = 'none';
+                startGameBtn.style.display = 'none';
+            }
+
+            // Update players list
+            const playersList = document.getElementById('playersList');
+            playersList.innerHTML = '';
+            
+            room.players.forEach(player => {
+                const li = document.createElement('li');
+                li.className = `player-item ${player.id === room.host.id ? 'host' : ''}`;
+                
+                const playerName = document.createElement('span');
+                playerName.className = 'player-name';
+                if (player.id === room.host.id) {
+                    playerName.classList.add('host-label');
+                }
+                playerName.textContent = player.username;
+                
+                li.appendChild(playerName);
+                
+                // Add kick button if user is host and player is not the host
+                if (isHost && player.id !== room.host.id) {
+                    const kickBtn = document.createElement('button');
+                    kickBtn.className = 'kick-btn';
+                    kickBtn.textContent = 'Kick';
+                    kickBtn.onclick = () => handleKickPlayer(player.id, player.username);
+                    li.appendChild(kickBtn);
+                }
+                
+                playersList.appendChild(li);
+            });
+        }
+
+        async function handleKickPlayer(playerId, playerName) {
+            if (!confirm(`Are you sure you want to kick ${playerName}?`)) {
+                return;
+            }
+
+            try {
+                const response = await fetch(`/api/rooms/${roomId}/kick`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ playerId }),
+                    credentials: 'include'
+                });
+
+                const data = await response.json();
+
+                if (response.ok && data.success) {
+                    // Reload room info
+                    await loadRoomInfo();
+                } else {
+                    alert(data.error || 'Failed to kick player');
+                }
+            } catch (error) {
+                console.error('Kick player error:', error);
+                alert('Network error. Please try again.');
+            }
+        }
+
+        // Game Selection Functions
+        function openGameModal() {
+            document.getElementById('gameModal').classList.add('show');
+            // Reset button state when opening modal
+            setLoading('selectGameBtn', false);
+            if (currentRoom && currentRoom.selectedGame) {
+                document.getElementById('gameSelect').value = currentRoom.selectedGame;
+            }
+        }
+
+        function closeGameModal() {
+            document.getElementById('gameModal').classList.remove('show');
+            document.getElementById('gameForm').reset();
+            clearMessages('game');
+            // Reset button state when closing modal
+            setLoading('selectGameBtn', false);
+        }
+
+        function showError(form, message) {
+            const errorEl = document.getElementById(form + 'Error');
+            errorEl.textContent = message;
+            errorEl.classList.add('show');
+            setTimeout(() => errorEl.classList.remove('show'), 5000);
+        }
+
+        function showSuccess(form, message) {
+            const successEl = document.getElementById(form + 'Success');
+            successEl.textContent = message;
+            successEl.classList.add('show');
+        }
+
+        function clearMessages(form) {
+            const errorEl = document.getElementById(form + 'Error');
+            const successEl = document.getElementById(form + 'Success');
+            errorEl.classList.remove('show');
+            successEl.classList.remove('show');
+            errorEl.textContent = '';
+            successEl.textContent = '';
+        }
+
+        function setLoading(buttonId, isLoading) {
+            const btn = document.getElementById(buttonId);
+            const btnText = document.getElementById(buttonId.replace('Btn', 'BtnText'));
+            if (isLoading) {
+                btn.disabled = true;
+                btnText.textContent = 'Processing...';
+            } else {
+                btn.disabled = false;
+                btnText.textContent = 'Select Game';
+            }
+        }
+
+        async function handleSelectGame(event) {
+            event.preventDefault();
+            clearMessages('game');
+
+            const gameName = document.getElementById('gameSelect').value;
+
+            if (!gameName) {
+                showError('game', 'Please select a game');
+                return;
+            }
+
+            setLoading('selectGameBtn', true);
+
+            try {
+                const response = await fetch(`/api/rooms/${roomId}/select-game`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ gameName }),
+                    credentials: 'include'
+                });
+
+                const data = await response.json();
+
+                if (response.ok && data.success) {
+                    showSuccess('game', 'Game selected successfully!');
+                    setLoading('selectGameBtn', false); // Reset button before closing
+                    setTimeout(() => {
+                        closeGameModal();
+                        loadRoomInfo();
+                    }, 1000);
+                } else {
+                    showError('game', data.error || 'Failed to select game');
+                    setLoading('selectGameBtn', false);
+                }
+            } catch (error) {
+                console.error('Select game error:', error);
+                showError('game', 'Network error. Please try again.');
+                setLoading('selectGameBtn', false);
+            }
+        }
+
+        // Start Game Function
+        async function handleStartGame() {
+            if (!currentRoom || !currentRoom.selectedGame) {
+                alert('Please select a game first');
+                return;
+            }
+
+            const requirements = GAME_REQUIREMENTS[currentRoom.selectedGame];
+            const playerCount = currentRoom.players.length;
+
+            if (playerCount < requirements.minPlayers) {
+                alert(`This game requires at least ${requirements.minPlayers} players. Currently ${playerCount} player(s).`);
+                return;
+            }
+
+            if (playerCount > requirements.maxPlayers) {
+                alert(`This game supports at most ${requirements.maxPlayers} players. Currently ${playerCount} player(s).`);
+                return;
+            }
+
+            if (!confirm(`Start ${currentRoom.selectedGame} with ${playerCount} player(s)?`)) {
+                return;
+            }
+
+            try {
+                const response = await fetch(`/api/rooms/${roomId}/start-game`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    credentials: 'include'
+                });
+
+                const data = await response.json();
+
+                if (response.ok && data.success) {
+                    // Redirect to game page
+                    window.location.href = `/game/${data.game.id}`;
+                } else {
+                    alert(data.error || 'Failed to start game');
+                }
+            } catch (error) {
+                console.error('Start game error:', error);
+                alert('Network error. Please try again.');
+            }
+        }
+
+        // Close modals when clicking outside
+        window.onclick = function(event) {
+            const gameModal = document.getElementById('gameModal');
+            if (event.target === gameModal) {
+                closeGameModal();
+            }
+        }
+    </script>
+</body>
+</html>

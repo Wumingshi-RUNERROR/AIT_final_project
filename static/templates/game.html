@@ -1,0 +1,1228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Machi Koro - Game</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="/socket.io/socket.io.js"></script>
+    <style>
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        @keyframes slideUp {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        .card {
+            width: 120px;
+            height: 168px;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+        .card:hover {
+            transform: scale(1.05);
+        }
+        .card img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+        .card-count {
+            position: absolute;
+            top: 5px;
+            right: 5px;
+            background: rgba(0,0,0,0.7);
+            color: white;
+            padding: 2px 6px;
+            border-radius: 10px;
+            font-size: 0.75rem;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-indigo-500 via-purple-500 to-purple-600 p-5">
+    <!-- Coming Soon Overlay -->
+    <div id="comingSoonOverlay" class="hidden fixed inset-0 bg-black bg-opacity-70 flex items-center justify-center z-50">
+        <div class="bg-white rounded-2xl p-12 text-center max-w-md shadow-2xl">
+            <h2 class="text-4xl font-bold text-gray-800 mb-4">敬请期待</h2>
+            <p class="text-xl text-gray-600 mb-2" id="comingSoonGameName">Game Name</p>
+            <p class="text-gray-500 mb-6">This game is coming soon! Returning to room...</p>
+            <div class="w-full bg-gray-200 rounded-full h-1.5 mb-6">
+                <div class="bg-indigo-600 h-1.5 rounded-full animate-pulse" style="width: 100%"></div>
+            </div>
+            <button onclick="manualBackToRoom()" class="px-8 py-3 bg-indigo-600 text-white rounded-lg font-semibold hover:bg-indigo-700 transition-all">
+                返回房间
+            </button>
+        </div>
+    </div>
+
+    <div class="bg-white rounded-2xl p-6 mb-5 shadow-lg flex justify-between items-center">
+        <h1 class="text-indigo-600 text-3xl font-bold">🎲 Machi Koro</h1>
+        <a href="/lobby" class="px-5 py-2.5 bg-indigo-600 text-white rounded-lg font-semibold transition-all hover:bg-indigo-700 hover:-translate-y-0.5 inline-block no-underline">← Back to Lobby</a>
+    </div>
+
+    <div class="bg-white rounded-2xl p-8 shadow-lg max-w-7xl mx-auto">
+        <!-- Game Info -->
+        <div class="text-center mb-8">
+            <h2 class="text-2xl font-bold text-gray-800 mb-2" id="gameStatus">Loading game...</h2>
+            <p class="text-gray-600" id="currentTurn">Waiting for game to start...</p>
+        </div>
+
+        <!-- Players Section -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8" id="playersContainer">
+            <!-- Players will be dynamically added here -->
+        </div>
+
+        <!-- My Buildings Section -->
+        <div class="bg-gray-50 rounded-xl p-6 mb-6" id="myBuildingsSection" style="display: none;">
+            <h3 class="text-xl font-semibold text-gray-800 mb-4">Your Buildings</h3>
+            <div id="myBuildings" class="flex flex-wrap gap-3">
+                <!-- Player's buildings will be displayed here -->
+            </div>
+        </div>
+
+        <!-- My Landmarks Section -->
+        <div class="bg-gray-50 rounded-xl p-6 mb-6" id="myLandmarksSection" style="display: none;">
+            <h3 class="text-xl font-semibold text-gray-800 mb-4">Your Landmarks</h3>
+            <div id="myLandmarks" class="flex flex-wrap gap-3">
+                <!-- Player's landmarks will be displayed here -->
+            </div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="flex gap-4 justify-center mb-6" id="actionButtons">
+            <button class="px-6 py-3 bg-blue-600 text-white rounded-lg font-semibold hover:bg-blue-700 transition-all disabled:opacity-50 disabled:cursor-not-allowed" onclick="rollDice(1)" id="rollDice1Btn">
+                🎲 Roll 1 Die
+            </button>
+            <button class="px-6 py-3 bg-blue-500 text-white rounded-lg font-semibold hover:bg-blue-600 transition-all disabled:opacity-50 disabled:cursor-not-allowed" onclick="rollDice(2)" id="rollDice2Btn" style="display: none;">
+                🎲🎲 Roll 2 Dice
+            </button>
+            <button class="px-6 py-3 bg-green-600 text-white rounded-lg font-semibold hover:bg-green-700 transition-all disabled:opacity-50 disabled:cursor-not-allowed" onclick="openShop()" id="shopBtn">
+                🏪 Shop
+            </button>
+            <button class="px-6 py-3 bg-purple-600 text-white rounded-lg font-semibold hover:bg-purple-700 transition-all disabled:opacity-50 disabled:cursor-not-allowed" onclick="endTurn()" id="endTurnBtn" style="display: none;">
+                ✅ End Turn
+            </button>
+        </div>
+
+        <!-- Dice Result -->
+        <div id="diceResult" class="mt-6 text-center hidden">
+            <div class="inline-block bg-white rounded-lg p-6 shadow-lg">
+                <p class="text-2xl font-bold text-gray-800">Dice Roll: <span id="diceValue" class="text-indigo-600 text-4xl">-</span></p>
+                <div id="diceDetails" class="mt-2 text-sm text-gray-600"></div>
+                <button class="px-6 py-3 bg-orange-600 text-white rounded-lg font-semibold hover:bg-orange-700 transition-all disabled:opacity-50 disabled:cursor-not-allowed mt-4 hidden" onclick="rerollDice()" id="rerollBtn">
+                    🔄 Reroll (Radio Tower)
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Shop Modal -->
+    <div id="shopModal" class="hidden fixed z-[1000] left-0 top-0 w-full h-full bg-black bg-opacity-50 flex items-center justify-center">
+        <div class="bg-white rounded-3xl p-10 max-w-6xl w-[90%] shadow-2xl relative max-h-[90vh] overflow-y-auto">
+            <button class="absolute top-5 right-5 bg-transparent border-none text-4xl cursor-pointer text-gray-400 hover:text-gray-800 transition-colors w-10 h-10 flex items-center justify-center" onclick="closeShop()">&times;</button>
+            <div class="mb-6">
+                <h2 class="text-gray-800 text-3xl mb-1 font-bold">🏪 Shop</h2>
+                <p class="text-gray-600">Buy buildings and landmarks</p>
+                <p class="text-sm text-gray-500 mt-2">Your coins: <span id="myCoins" class="font-bold">-</span></p>
+            </div>
+            <div id="shopItems" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                <!-- Shop items will be dynamically added here -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Victory Modal -->
+    <div id="victoryModal" class="hidden fixed z-[2000] left-0 top-0 w-full h-full bg-black bg-opacity-70 flex items-center justify-center">
+        <div class="bg-white rounded-3xl p-10 max-w-md w-[90%] shadow-2xl text-center">
+            <div class="mb-6">
+                <h2 class="text-4xl font-bold text-yellow-500 mb-4">🎉 Wins!</h2>
+                <p class="text-2xl text-gray-800 mb-2" id="victoryWinnerName"></p>
+                <p class="text-lg text-gray-600">Successfully completed all four landmarks!</p>
+            </div>
+            <button onclick="goToRoom()" class="px-8 py-3 bg-indigo-600 text-white rounded-lg font-semibold hover:bg-indigo-700 transition-all text-lg">
+                返回房间
+            </button>
+        </div>
+    </div>
+
+    <!-- Major Card Selection Modal -->
+    <div id="majorCardModal" class="hidden fixed z-[1000] left-0 top-0 w-full h-full bg-black bg-opacity-50 flex items-center justify-center">
+        <div class="bg-white rounded-3xl p-10 max-w-2xl w-[90%] shadow-2xl relative">
+            <div class="mb-6">
+                <h2 class="text-gray-800 text-3xl mb-1 font-bold">🎯 Choose Major Card Effect</h2>
+                <p class="text-gray-600">You rolled a 6! Choose which major card to activate:</p>
+            </div>
+            <div id="majorCardOptions" class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                <!-- Major card options will be dynamically added here -->
+            </div>
+            <div id="tvStationTargetSelection" class="hidden mb-6">
+                <h3 class="text-lg font-semibold mb-3">Select target player for TV Station:</h3>
+                <div id="tvStationTargets" class="grid grid-cols-2 gap-3">
+                    <!-- Target players will be added here -->
+                </div>
+            </div>
+            <div id="businessCenterSelection" class="hidden mb-6">
+                <div id="businessCenterStep1" class="mb-6">
+                    <h3 class="text-lg font-semibold mb-3">Step 1: Select one of your non-purple buildings to trade:</h3>
+                    <div id="myBuildingsToTrade" class="grid grid-cols-2 md:grid-cols-4 gap-3">
+                        <!-- Player's buildings will be added here -->
+                    </div>
+                </div>
+                <div id="businessCenterStep2" class="hidden mb-6">
+                    <h3 class="text-lg font-semibold mb-3">Step 2: Select target player:</h3>
+                    <div id="businessCenterTargetPlayers" class="grid grid-cols-2 gap-3 mb-4">
+                        <!-- Target players will be added here -->
+                    </div>
+                    <div id="businessCenterStep3" class="hidden">
+                        <h3 class="text-lg font-semibold mb-3">Step 3: Select target player's non-purple building to trade:</h3>
+                        <div id="targetPlayerBuildings" class="grid grid-cols-2 md:grid-cols-4 gap-3">
+                            <!-- Target player's buildings will be added here -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Card definitions (should match backend)
+        const MACHI_KORO_CARDS = {
+            'Wheat Field': { cost: 1, activationNumbers: [1], type: 'primary', image: 'wheat_field.jpg', color: 'blue' },
+            'Ranch': { cost: 1, activationNumbers: [2], type: 'primary', image: 'ranch.jpg', color: 'blue' },
+            'Forest': { cost: 3, activationNumbers: [5], type: 'primary', image: 'forest.jpg', color: 'blue' },
+            'Mine': { cost: 6, activationNumbers: [9], type: 'primary', image: 'mine.jpg', color: 'blue' },
+            'Apple Orchard': { cost: 3, activationNumbers: [10], type: 'primary', image: 'apple_orchard.jpg', color: 'blue' },
+            'Bakery': { cost: 1, activationNumbers: [2, 3], type: 'secondary', image: 'bakery.jpg', color: 'green' },
+            'Convenience Store': { cost: 2, activationNumbers: [4], type: 'secondary', image: 'convenience_store.jpg', color: 'green' },
+            'Cheese Factory': { cost: 5, activationNumbers: [7], type: 'factory', image: 'cheese_factory.jpg', color: 'green' },
+            'Furniture Factory': { cost: 3, activationNumbers: [8], type: 'factory', image: 'furniture_factory.jpg', color: 'green' },
+            'Fruit and Vegetable Market': { cost: 2, activationNumbers: [11, 12], type: 'secondary', image: 'fruit_and_vegetable_market.jpg', color: 'green' },
+            'Cafe': { cost: 2, activationNumbers: [3], type: 'restaurant', image: 'cafe.jpg', color: 'red' },
+            'Family Restaurant': { cost: 3, activationNumbers: [9, 10], type: 'restaurant', image: 'family_restaurant.jpg', color: 'red' },
+            'Stadium': { cost: 6, activationNumbers: [6], type: 'major', image: 'stadium.jpg', color: 'purple', effect: 'Take 2 coins from all players' },
+            'TV Station': { cost: 7, activationNumbers: [6], type: 'major', image: 'tv_station.jpg', color: 'purple', effect: 'Take 5 coins from one player' },
+            'Business Center': { cost: 8, activationNumbers: [6], type: 'major', image: 'business_center.jpg', color: 'purple', effect: 'Trade one establishment with another player' },
+            'Train Station': { cost: 4, activationNumbers: [], type: 'landmark', image: 'train_station_face.jpg', imageBack: 'train_station_back.jpg', color: 'landmark' },
+            'Shopping Mall': { cost: 10, activationNumbers: [], type: 'landmark', image: 'shopping_mall_face.jpg', imageBack: 'shopping_mall_back.png', color: 'landmark' },
+            'Amusement Park': { cost: 16, activationNumbers: [], type: 'landmark', image: 'amusement_park_face.jpg', imageBack: 'amusement_park_back.jpg', color: 'landmark' },
+            'Radio Tower': { cost: 22, activationNumbers: [], type: 'landmark', image: 'radio_tower_face.jpg', imageBack: 'radio_tower_back.jpg', color: 'landmark' }
+        };
+
+        // Get game ID from URL
+        const pathParts = window.location.pathname.split('/');
+        const gameId = pathParts[pathParts.length - 1];
+        let currentUserId = null;
+        let currentGame = null;
+        let socket = null;
+        let hasRolledDice = false;
+        let hasBoughtBuilding = false;
+        let pendingDiceValue = null;
+        let pendingMajorCards = [];
+        let hasRerolled = false; // Track if player has used Radio Tower reroll this turn
+        let currentDiceValues = null; // Track individual die values for Amusement Park
+        let pendingDoubles = false; // Track if player rolled doubles and can roll again after purchase
+
+        // Initialize Socket.io connection
+        function initSocket() {
+            socket = io();
+
+            socket.on('connect', () => {
+                console.log('Connected to server');
+                socket.emit('join-game', { gameId });
+            });
+
+            socket.on('game-state', (data) => {
+                console.log('Game state received:', data);
+                currentGame = data;
+                updateGameDisplay(data);
+            });
+
+            socket.on('game-action', (data) => {
+                console.log('Game action received:', data);
+                handleGameAction(data);
+            });
+
+            socket.on('error', (data) => {
+                console.error('Socket error:', data);
+                alert(data.message || 'An error occurred');
+            });
+
+            socket.on('game-victory', (data) => {
+                console.log('Game victory:', data);
+                showVictoryMessage(data.winnerUsername, data.roomId);
+            });
+
+            socket.on('choose-major-card', (data) => {
+                console.log('Choose major card:', data);
+                pendingDiceValue = data.diceValue;
+                pendingMajorCards = data.availableCards;
+                showMajorCardSelection(data.availableCards);
+            });
+
+            // Server cancelled game (unsupported game type) — send everyone back to room
+            socket.on('game-cancelled', (data) => {
+                window.location.href = `/room/${data.roomId}`;
+            });
+        }
+
+        // Handle page unload - notify server when leaving the game
+        window.addEventListener('beforeunload', () => {
+            if (socket && gameId) {
+                socket.emit('leave-game', { gameId, userId: currentUserId });
+            }
+        });
+
+        // Init socket FIRST so all players have joined the socket room before
+        // loadGameInfo potentially triggers a cancel broadcast.
+        window.addEventListener('DOMContentLoaded', async () => {
+            initSocket();
+            // Give socket a moment to connect before loading game info
+            await loadGameInfo();
+            setInterval(loadGameInfo, 3000);
+        });
+
+        async function loadGameInfo() {
+            try {
+                const authResponse = await fetch('/api/auth/status', {
+                    credentials: 'include'
+                });
+                const authData = await authResponse.json();
+                
+                if (!authData.authenticated) {
+                    window.location.href = '/';
+                    return;
+                }
+
+                currentUserId = authData.user.id;
+
+                const gameResponse = await fetch(`/api/games/${gameId}`, {
+                    credentials: 'include'
+                });
+                
+                if (gameResponse.ok) {
+                    const gameData = await gameResponse.json();
+                    if (gameData.success) {
+                        currentGame = gameData.game;
+                        
+                        // Check if game type is supported
+                        if (gameData.game.gameType && gameData.game.gameType !== 'Machi Koro') {
+                            showComingSoon(gameData.game.gameType);
+                            // Cancel the game and return all players to the room
+                            try {
+                                const cancelRes = await fetch(`/api/games/${gameId}/cancel`, {
+                                    method: 'POST',
+                                    credentials: 'include'
+                                });
+                                const cancelData = await cancelRes.json();
+                                if (cancelRes.ok && cancelData.roomId) {
+                                    window.location.href = `/room/${cancelData.roomId}`;
+                                }
+                            } catch (e) {
+                                console.error('Failed to cancel game:', e);
+                            }
+                            return;
+                        }
+                        
+                        updateGameDisplay(gameData.game);
+                    }
+                } else if (gameResponse.status === 404) {
+                    window.location.href = '/lobby';
+                }
+            } catch (error) {
+                console.error('Error loading game:', error);
+                window.location.href = '/lobby';
+            }
+        }
+
+        function updateGameDisplay(game) {
+            // Update game status
+            const gameStatus = document.getElementById('gameStatus');
+            const currentTurn = document.getElementById('currentTurn');
+            
+            if (game.currentTurn) {
+                const currentPlayer = game.players.find(p => p.id === game.currentTurn.id || p.id === game.currentTurn);
+                const currentTurnId = game.currentTurn.id || game.currentTurn;
+                const isMyTurn = currentTurnId === currentUserId;
+                
+                if (currentPlayer) {
+                    gameStatus.textContent = isMyTurn ? '🎯 Your Turn!' : `${currentPlayer.username}'s Turn`;
+                    currentTurn.textContent = isMyTurn 
+                        ? 'Make your move!' 
+                        : `Waiting for ${currentPlayer.username}...`;
+                }
+            }
+
+            // Update players display
+            const playersContainer = document.getElementById('playersContainer');
+            playersContainer.innerHTML = '';
+            
+            game.players.forEach(player => {
+                const playerId = player.id;
+                const playerState = game.boardState?.[playerId] || { coins: 3, buildings: [], landmarks: [] };
+                const isCurrentPlayer = playerId === currentUserId;
+                const currentTurnId = game.currentTurn?.id || game.currentTurn;
+                const isMyTurn = playerId === currentTurnId;
+                
+                const playerCard = document.createElement('div');
+                playerCard.className = `bg-white rounded-lg p-4 shadow-md border-2 ${isMyTurn ? 'border-indigo-600' : 'border-gray-200'}`;
+                
+                playerCard.innerHTML = `
+                    <div class="text-center">
+                        <p class="font-semibold text-lg ${isCurrentPlayer ? 'text-indigo-600' : 'text-gray-800'}">
+                            ${player.username} ${isCurrentPlayer ? '(You)' : ''}
+                        </p>
+                        ${isMyTurn ? '<p class="text-sm text-indigo-600 font-semibold mt-1">🎯 Current Turn</p>' : ''}
+                        <p class="text-2xl font-bold text-gray-800 mt-2">
+                            💰 <span id="coins-${playerId}">${playerState.coins || 3}</span>
+                        </p>
+                        <p class="text-sm text-gray-600 mt-1">
+                            Buildings: <span id="buildings-${playerId}">${playerState.buildings?.length || 0}</span> | 
+                            Landmarks: <span id="landmarks-${playerId}">${playerState.landmarks?.length || 0}</span>
+                        </p>
+                    </div>
+                `;
+                
+                playersContainer.appendChild(playerCard);
+            });
+
+            // Display my buildings and landmarks
+            const myState = game.boardState?.[currentUserId] || { coins: 3, buildings: [], landmarks: [] };
+            displayMyBuildings(myState.buildings || []);
+            displayMyLandmarks(myState.landmarks || []);
+
+            // Update action buttons
+            const currentTurnId = game.currentTurn?.id || game.currentTurn;
+            const isMyTurn = currentTurnId === currentUserId;
+            const rollDice1Btn = document.getElementById('rollDice1Btn');
+            const rollDice2Btn = document.getElementById('rollDice2Btn');
+            const shopBtn = document.getElementById('shopBtn');
+            const endTurnBtn = document.getElementById('endTurnBtn');
+            
+            // Check if player has Train Station landmark
+            const hasTrainStation = (myState.landmarks || []).includes('Train Station');
+            
+            // Reset hasBoughtBuilding if it's a new turn
+            if (!isMyTurn) {
+                hasBoughtBuilding = false;
+            }
+            
+            rollDice1Btn.disabled = !isMyTurn || hasRolledDice;
+            rollDice2Btn.disabled = !isMyTurn || hasRolledDice || !hasTrainStation;
+            // Shop button: can only buy after rolling dice, and only once per turn
+            shopBtn.disabled = !isMyTurn || !hasRolledDice || hasBoughtBuilding;
+            
+            // Show/hide 2 dice button based on Train Station ownership
+            if (hasTrainStation && isMyTurn && !hasRolledDice) {
+                rollDice2Btn.style.display = 'block';
+            } else {
+                rollDice2Btn.style.display = 'none';
+            }
+            
+            // Show/hide and enable/disable end turn button
+            if (isMyTurn) {
+                endTurnBtn.style.display = 'block';
+                if (hasRolledDice) {
+                    endTurnBtn.disabled = false;
+                    endTurnBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                } else {
+                    endTurnBtn.disabled = true;
+                    endTurnBtn.classList.add('opacity-50', 'cursor-not-allowed');
+                }
+            } else {
+                endTurnBtn.style.display = 'none';
+            }
+            
+            // Update reroll button visibility after game state update
+            // Only show if player has Radio Tower, has rolled dice, hasn't rerolled, and hasn't bought building
+            if (isMyTurn && hasRolledDice && !hasRerolled && !hasBoughtBuilding) {
+                const myState = game.boardState?.[currentUserId] || { coins: 3, buildings: [], landmarks: [] };
+                const hasRadioTower = (myState.landmarks || []).includes('Radio Tower');
+                const rerollBtn = document.getElementById('rerollBtn');
+                if (hasRadioTower && rerollBtn) {
+                    rerollBtn.classList.remove('hidden');
+                    rerollBtn.disabled = false;
+                } else if (rerollBtn) {
+                    rerollBtn.classList.add('hidden');
+                }
+            } else {
+                const rerollBtn = document.getElementById('rerollBtn');
+                if (rerollBtn) {
+                    rerollBtn.classList.add('hidden');
+                }
+            }
+            
+            if (!isMyTurn) {
+                rollDice1Btn.classList.add('opacity-50', 'cursor-not-allowed');
+                rollDice2Btn.classList.add('opacity-50', 'cursor-not-allowed');
+                shopBtn.classList.add('opacity-50', 'cursor-not-allowed');
+            } else {
+                rollDice1Btn.classList.remove('opacity-50', 'cursor-not-allowed');
+                rollDice2Btn.classList.remove('opacity-50', 'cursor-not-allowed');
+                shopBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+            }
+        }
+
+        function displayMyBuildings(buildings) {
+            const myBuildingsSection = document.getElementById('myBuildingsSection');
+            const myBuildings = document.getElementById('myBuildings');
+            
+            if (buildings.length === 0) {
+                myBuildingsSection.style.display = 'none';
+                return;
+            }
+
+            myBuildingsSection.style.display = 'block';
+            myBuildings.innerHTML = '';
+
+            // Count buildings
+            const buildingCounts = {};
+            buildings.forEach(building => {
+                buildingCounts[building] = (buildingCounts[building] || 0) + 1;
+            });
+
+            Object.keys(buildingCounts).forEach(buildingName => {
+                const card = MACHI_KORO_CARDS[buildingName];
+                if (!card) return;
+
+                const cardDiv = document.createElement('div');
+                cardDiv.className = 'relative';
+                cardDiv.innerHTML = `
+                    <div class="card">
+                        <img src="/cards/${card.image}" alt="${buildingName}" />
+                        ${buildingCounts[buildingName] > 1 ? `<span class="card-count">x${buildingCounts[buildingName]}</span>` : ''}
+                    </div>
+                `;
+                myBuildings.appendChild(cardDiv);
+            });
+        }
+
+        function displayMyLandmarks(landmarks) {
+            const myLandmarksSection = document.getElementById('myLandmarksSection');
+            const myLandmarks = document.getElementById('myLandmarks');
+            
+            if (landmarks.length === 0) {
+                myLandmarksSection.style.display = 'none';
+                return;
+            }
+
+            myLandmarksSection.style.display = 'block';
+            myLandmarks.innerHTML = '';
+
+            landmarks.forEach(landmarkName => {
+                const card = MACHI_KORO_CARDS[landmarkName];
+                if (!card) return;
+
+                const cardDiv = document.createElement('div');
+                cardDiv.className = 'relative';
+                cardDiv.innerHTML = `
+                    <div class="card">
+                        <img src="/cards/${card.image}" alt="${landmarkName}" />
+                    </div>
+                `;
+                myLandmarks.appendChild(cardDiv);
+            });
+        }
+
+        function handleGameAction(data) {
+            const { action, payload } = data;
+            
+            switch (action) {
+                case 'dice-rolled':
+                    // If we have pending major cards, don't reload yet
+                    if (pendingMajorCards.length === 0) {
+                        hasRolledDice = true;
+                        // Check if this is a doubles roll with Amusement Park
+                        if (payload.isDoubles) {
+                            pendingDoubles = true;
+                        }
+                        showDiceResult(payload.diceValue, payload.numDice || 1, payload.die1, payload.die2);
+                        loadGameInfo();
+                    }
+                    break;
+                case 'activate-major-card':
+                    hasRolledDice = true;
+                    showDiceResult(pendingDiceValue || payload.diceValue, 1);
+                    loadGameInfo();
+                    break;
+                case 'building-purchased':
+                    hasBoughtBuilding = true;
+                    // Hide reroll button after purchasing building
+                    const rerollBtn = document.getElementById('rerollBtn');
+                    if (rerollBtn) {
+                        rerollBtn.classList.add('hidden');
+                    }
+                    // If player had doubles, allow them to roll again
+                    if (pendingDoubles) {
+                        pendingDoubles = false;
+                        hasRolledDice = false;
+                        hasRerolled = false; // Reset reroll flag for the extra roll
+                        // Show message
+                        alert('Amusement Park: Doubles! You can roll again!');
+                    }
+                    loadGameInfo();
+                    break;
+                case 'building-traded':
+                    loadGameInfo();
+                    break;
+                case 'turn-changed':
+                    hasRolledDice = false;
+                    hasBoughtBuilding = false;
+                    hasRerolled = false;
+                    currentDiceValues = null;
+                    pendingDoubles = false;
+                    loadGameInfo();
+                    break;
+                default:
+                    console.log('Unknown action:', action);
+            }
+        }
+
+        function rollDice(numDice) {
+            if (!socket || !currentGame) return;
+            
+            const currentTurnId = currentGame.currentTurn?.id || currentGame.currentTurn;
+            const isMyTurn = currentTurnId === currentUserId;
+            if (!isMyTurn || hasRolledDice) {
+                alert('It\'s not your turn or you already rolled!');
+                return;
+            }
+
+            // Check if player has Train Station for 2 dice
+            if (numDice === 2) {
+                const myState = currentGame.boardState?.[currentUserId] || { coins: 3, buildings: [], landmarks: [] };
+                const hasTrainStation = (myState.landmarks || []).includes('Train Station');
+                if (!hasTrainStation) {
+                    alert('You need Train Station to roll 2 dice!');
+                    return;
+                }
+            }
+
+            let diceValue;
+            let die1 = null;
+            let die2 = null;
+            
+            if (numDice === 1) {
+                diceValue = Math.floor(Math.random() * 6) + 1;
+                die1 = diceValue;
+            } else {
+                // Roll 2 dice and sum them
+                die1 = Math.floor(Math.random() * 6) + 1;
+                die2 = Math.floor(Math.random() * 6) + 1;
+                diceValue = die1 + die2;
+                currentDiceValues = { die1, die2 };
+            }
+            
+            socket.emit('game-action', {
+                gameId,
+                action: 'dice-rolled',
+                payload: { 
+                    diceValue, 
+                    playerId: currentUserId, 
+                    numDice,
+                    die1: die1,
+                    die2: die2
+                }
+            });
+
+            // Don't set hasRolledDice to true yet if we need to choose a major card
+            // It will be set after the choice is made
+            showDiceResult(diceValue, numDice, die1, die2);
+        }
+
+        function showMajorCardSelection(availableCards) {
+            const modal = document.getElementById('majorCardModal');
+            const optionsContainer = document.getElementById('majorCardOptions');
+            const tvStationSelection = document.getElementById('tvStationTargetSelection');
+            const tvStationTargets = document.getElementById('tvStationTargets');
+            const businessCenterSelection = document.getElementById('businessCenterSelection');
+            
+            // Hide all selections initially
+            tvStationSelection.classList.add('hidden');
+            businessCenterSelection.classList.add('hidden');
+            
+            optionsContainer.innerHTML = '';
+            
+            availableCards.forEach(cardName => {
+                const card = MACHI_KORO_CARDS[cardName];
+                if (!card) return;
+                
+                const cardDiv = document.createElement('div');
+                cardDiv.className = 'bg-white rounded-lg p-4 shadow-md border-2 border-purple-300 hover:border-purple-500 cursor-pointer transition-all';
+                cardDiv.innerHTML = `
+                    <div class="mb-3 flex items-center justify-center bg-gray-100 rounded" style="height: 150px;">
+                        <img src="/cards/${card.image}" alt="${cardName}" class="max-w-full max-h-full object-contain rounded" />
+                    </div>
+                    <h4 class="font-semibold text-sm mb-1 text-center">${cardName}</h4>
+                    <p class="text-xs text-gray-600 mb-2 text-center">${card.effect}</p>
+                `;
+                
+                cardDiv.onclick = () => selectMajorCard(cardName);
+                optionsContainer.appendChild(cardDiv);
+            });
+            
+            modal.classList.remove('hidden');
+        }
+
+        function selectMajorCard(cardName) {
+            if (cardName === 'TV Station') {
+                // Show player selection for TV Station
+                showTVStationTargetSelection();
+            } else if (cardName === 'Business Center') {
+                // Show building selection for Business Center
+                showBusinessCenterSelection();
+            } else {
+                // For Stadium, activate directly
+                activateMajorCard(cardName);
+            }
+        }
+
+        function showTVStationTargetSelection() {
+            const tvStationSelection = document.getElementById('tvStationTargetSelection');
+            const tvStationTargets = document.getElementById('tvStationTargets');
+            
+            tvStationTargets.innerHTML = '';
+            
+            // Get all other players
+            currentGame.players.forEach(player => {
+                if (player.id === currentUserId) return; // Skip self
+                
+                const playerDiv = document.createElement('div');
+                playerDiv.className = 'bg-white rounded-lg p-4 shadow-md border-2 border-blue-300 hover:border-blue-500 cursor-pointer transition-all text-center';
+                playerDiv.innerHTML = `
+                    <p class="font-semibold">${player.username}</p>
+                    <p class="text-xs text-gray-600">💰 ${currentGame.boardState?.[player.id]?.coins || 3} coins</p>
+                `;
+                playerDiv.onclick = () => activateMajorCard('TV Station', player.id);
+                tvStationTargets.appendChild(playerDiv);
+            });
+            
+            tvStationSelection.classList.remove('hidden');
+        }
+
+        let selectedMyBuilding = null;
+        let selectedTargetPlayerId = null;
+
+        function showBusinessCenterSelection() {
+            const businessCenterSelection = document.getElementById('businessCenterSelection');
+            const step1 = document.getElementById('businessCenterStep1');
+            const step2 = document.getElementById('businessCenterStep2');
+            const step3 = document.getElementById('businessCenterStep3');
+            const myBuildingsToTrade = document.getElementById('myBuildingsToTrade');
+            
+            // Hide other selections
+            document.getElementById('tvStationTargetSelection').classList.add('hidden');
+            
+            // Reset state
+            selectedMyBuilding = null;
+            selectedTargetPlayerId = null;
+            
+            // Show step 1
+            step1.classList.remove('hidden');
+            step2.classList.add('hidden');
+            step3.classList.add('hidden');
+            
+            // Get my buildings (non-purple only)
+            const myState = currentGame.boardState?.[currentUserId] || { coins: 3, buildings: [], landmarks: [] };
+            const myBuildings = myState.buildings || [];
+            
+            // Filter out purple buildings (major establishments)
+            const nonPurpleBuildings = myBuildings.filter(buildingName => {
+                const card = MACHI_KORO_CARDS[buildingName];
+                return card && card.color !== 'purple';
+            });
+            
+            if (nonPurpleBuildings.length === 0) {
+                alert('You don\'t have any non-purple buildings to trade!');
+                return;
+            }
+            
+            // Count buildings
+            const buildingCounts = {};
+            nonPurpleBuildings.forEach(building => {
+                buildingCounts[building] = (buildingCounts[building] || 0) + 1;
+            });
+            
+            myBuildingsToTrade.innerHTML = '';
+            
+            Object.keys(buildingCounts).forEach(buildingName => {
+                const card = MACHI_KORO_CARDS[buildingName];
+                if (!card) return;
+                
+                const cardDiv = document.createElement('div');
+                cardDiv.className = 'bg-white rounded-lg p-4 shadow-md border-2 border-green-300 hover:border-green-500 cursor-pointer transition-all';
+                cardDiv.innerHTML = `
+                    <div class="mb-3 flex items-center justify-center bg-gray-100 rounded" style="height: 120px;">
+                        <img src="/cards/${card.image}" alt="${buildingName}" class="max-w-full max-h-full object-contain rounded" />
+                    </div>
+                    <h4 class="font-semibold text-sm mb-1 text-center">${buildingName}</h4>
+                    ${buildingCounts[buildingName] > 1 ? `<p class="text-xs text-gray-600 text-center">x${buildingCounts[buildingName]}</p>` : ''}
+                `;
+                cardDiv.onclick = () => selectMyBuildingForTrade(buildingName);
+                myBuildingsToTrade.appendChild(cardDiv);
+            });
+            
+            businessCenterSelection.classList.remove('hidden');
+        }
+
+        function selectMyBuildingForTrade(buildingName) {
+            selectedMyBuilding = buildingName;
+            
+            const step1 = document.getElementById('businessCenterStep1');
+            const step2 = document.getElementById('businessCenterStep2');
+            const step3 = document.getElementById('businessCenterStep3');
+            const targetPlayers = document.getElementById('businessCenterTargetPlayers');
+            
+            // Hide step 1, show step 2
+            step1.classList.add('hidden');
+            step2.classList.remove('hidden');
+            step3.classList.add('hidden');
+            
+            targetPlayers.innerHTML = '';
+            
+            // Get all other players
+            currentGame.players.forEach(player => {
+                if (player.id === currentUserId) return; // Skip self
+                
+                const playerState = currentGame.boardState?.[player.id] || { coins: 3, buildings: [], landmarks: [] };
+                const playerBuildings = playerState.buildings || [];
+                
+                // Check if player has any non-purple buildings
+                const hasNonPurpleBuildings = playerBuildings.some(building => {
+                    const card = MACHI_KORO_CARDS[building];
+                    return card && card.color !== 'purple';
+                });
+                
+                if (!hasNonPurpleBuildings) return; // Skip players with no non-purple buildings
+                
+                const playerDiv = document.createElement('div');
+                playerDiv.className = 'bg-white rounded-lg p-4 shadow-md border-2 border-blue-300 hover:border-blue-500 cursor-pointer transition-all text-center';
+                playerDiv.innerHTML = `
+                    <p class="font-semibold">${player.username}</p>
+                    <p class="text-xs text-gray-600">💰 ${playerState.coins || 3} coins</p>
+                `;
+                playerDiv.onclick = () => selectTargetPlayerForTrade(player.id);
+                targetPlayers.appendChild(playerDiv);
+            });
+        }
+
+        function selectTargetPlayerForTrade(targetPlayerId) {
+            selectedTargetPlayerId = targetPlayerId;
+            
+            const step3 = document.getElementById('businessCenterStep3');
+            const targetPlayerBuildings = document.getElementById('targetPlayerBuildings');
+            
+            // Show step 3
+            step3.classList.remove('hidden');
+            
+            // Get target player's buildings (non-purple only)
+            const targetPlayerState = currentGame.boardState?.[targetPlayerId] || { coins: 3, buildings: [], landmarks: [] };
+            const targetBuildings = targetPlayerState.buildings || [];
+            
+            // Filter out purple buildings
+            const nonPurpleBuildings = targetBuildings.filter(buildingName => {
+                const card = MACHI_KORO_CARDS[buildingName];
+                return card && card.color !== 'purple';
+            });
+            
+            if (nonPurpleBuildings.length === 0) {
+                alert('This player doesn\'t have any non-purple buildings to trade!');
+                return;
+            }
+            
+            // Count buildings
+            const buildingCounts = {};
+            nonPurpleBuildings.forEach(building => {
+                buildingCounts[building] = (buildingCounts[building] || 0) + 1;
+            });
+            
+            targetPlayerBuildings.innerHTML = '';
+            
+            Object.keys(buildingCounts).forEach(buildingName => {
+                const card = MACHI_KORO_CARDS[buildingName];
+                if (!card) return;
+                
+                const cardDiv = document.createElement('div');
+                cardDiv.className = 'bg-white rounded-lg p-4 shadow-md border-2 border-red-300 hover:border-red-500 cursor-pointer transition-all';
+                cardDiv.innerHTML = `
+                    <div class="mb-3 flex items-center justify-center bg-gray-100 rounded" style="height: 120px;">
+                        <img src="/cards/${card.image}" alt="${buildingName}" class="max-w-full max-h-full object-contain rounded" />
+                    </div>
+                    <h4 class="font-semibold text-sm mb-1 text-center">${buildingName}</h4>
+                    ${buildingCounts[buildingName] > 1 ? `<p class="text-xs text-gray-600 text-center">x${buildingCounts[buildingName]}</p>` : ''}
+                `;
+                cardDiv.onclick = () => completeBusinessCenterTrade(buildingName);
+                targetPlayerBuildings.appendChild(cardDiv);
+            });
+        }
+
+        function completeBusinessCenterTrade(targetBuildingName) {
+            if (!selectedMyBuilding || !selectedTargetPlayerId || !targetBuildingName) {
+                alert('Please complete all selections!');
+                return;
+            }
+            
+            // Close modal and send swap request
+            const modal = document.getElementById('majorCardModal');
+            modal.classList.add('hidden');
+            
+            socket.emit('game-action', {
+                gameId,
+                action: 'business-center-trade',
+                payload: {
+                    playerId: currentUserId,
+                    myBuilding: selectedMyBuilding,
+                    targetPlayerId: selectedTargetPlayerId,
+                    targetBuilding: targetBuildingName,
+                    diceValue: pendingDiceValue
+                }
+            });
+            
+            hasRolledDice = true;
+            pendingDiceValue = null;
+            pendingMajorCards = [];
+            selectedMyBuilding = null;
+            selectedTargetPlayerId = null;
+            loadGameInfo();
+        }
+
+        function activateMajorCard(cardName, targetPlayerId = null) {
+            const modal = document.getElementById('majorCardModal');
+            modal.classList.add('hidden');
+            
+            socket.emit('game-action', {
+                gameId,
+                action: 'activate-major-card',
+                payload: {
+                    buildingName: cardName,
+                    diceValue: pendingDiceValue,
+                    playerId: currentUserId,
+                    targetPlayerId: targetPlayerId
+                }
+            });
+            
+            hasRolledDice = true;
+            pendingDiceValue = null;
+            pendingMajorCards = [];
+            loadGameInfo();
+        }
+
+        function showDiceResult(value, numDice = 1, die1 = null, die2 = null) {
+            const diceResult = document.getElementById('diceResult');
+            const diceValue = document.getElementById('diceValue');
+            const diceDetails = document.getElementById('diceDetails');
+            const rerollBtn = document.getElementById('rerollBtn');
+            
+            if (numDice === 2) {
+                diceValue.textContent = `${value} (2 dice)`;
+                if (die1 !== null && die2 !== null) {
+                    diceDetails.textContent = `Die 1: ${die1}, Die 2: ${die2}`;
+                    if (die1 === die2) {
+                        diceDetails.textContent += ' - Doubles!';
+                        diceDetails.classList.add('text-green-600', 'font-bold');
+                    } else {
+                        diceDetails.classList.remove('text-green-600', 'font-bold');
+                    }
+                }
+            } else {
+                diceValue.textContent = value;
+                diceDetails.textContent = '';
+                diceDetails.classList.remove('text-green-600', 'font-bold');
+            }
+            
+            // Show reroll button if player has Radio Tower and hasn't rerolled yet
+            // Note: We'll update this in updateGameDisplay after hasRolledDice is set
+            rerollBtn.classList.add('hidden');
+            
+            diceResult.classList.remove('hidden');
+        }
+        
+        function rerollDice() {
+            if (!socket || !currentGame || hasRerolled) return;
+            
+            const currentTurnId = currentGame.currentTurn?.id || currentGame.currentTurn;
+            const isMyTurn = currentTurnId === currentUserId;
+            if (!isMyTurn) {
+                alert('It\'s not your turn!');
+                return;
+            }
+            
+            // Check if player has Radio Tower
+            const myState = currentGame.boardState?.[currentUserId] || { coins: 3, buildings: [], landmarks: [] };
+            const hasRadioTower = (myState.landmarks || []).includes('Radio Tower');
+            if (!hasRadioTower) {
+                alert('You need Radio Tower to reroll!');
+                return;
+            }
+            
+            // Determine number of dice based on Train Station
+            const hasTrainStation = (myState.landmarks || []).includes('Train Station');
+            const numDice = hasTrainStation ? 2 : 1;
+            
+            let diceValue;
+            let die1 = null;
+            let die2 = null;
+            
+            if (numDice === 1) {
+                diceValue = Math.floor(Math.random() * 6) + 1;
+                die1 = diceValue;
+            } else {
+                die1 = Math.floor(Math.random() * 6) + 1;
+                die2 = Math.floor(Math.random() * 6) + 1;
+                diceValue = die1 + die2;
+                currentDiceValues = { die1, die2 };
+            }
+            
+            socket.emit('game-action', {
+                gameId,
+                action: 'dice-reroll',
+                payload: { 
+                    diceValue, 
+                    playerId: currentUserId, 
+                    numDice,
+                    die1: die1,
+                    die2: die2
+                }
+            });
+            
+            hasRerolled = true;
+            showDiceResult(diceValue, numDice, die1, die2);
+        }
+
+        function endTurn() {
+            if (!socket || !currentGame) return;
+            
+            const currentTurnId = currentGame.currentTurn?.id || currentGame.currentTurn;
+            if (currentTurnId !== currentUserId) {
+                return;
+            }
+
+            // Check if dice has been rolled
+            if (!hasRolledDice) {
+                alert('You must roll the dice before ending your turn!');
+                return;
+            }
+
+            // If player has pending doubles, allow them to roll again instead of ending turn
+            if (pendingDoubles) {
+                pendingDoubles = false;
+                hasRolledDice = false;
+                hasRerolled = false; // Reset reroll flag for the extra roll
+                hasBoughtBuilding = false; // Reset purchase flag to allow purchase after next roll
+                alert('Amusement Park: Doubles! You can roll again!');
+                loadGameInfo();
+                return;
+            }
+
+            // Find next player
+            const currentIndex = currentGame.players.findIndex(p => (p.id === currentTurnId));
+            const nextIndex = (currentIndex + 1) % currentGame.players.length;
+            const nextPlayer = currentGame.players[nextIndex];
+
+            socket.emit('game-action', {
+                gameId,
+                action: 'turn-changed',
+                payload: { nextPlayerId: nextPlayer.id }
+            });
+
+            hasRolledDice = false;
+        }
+
+        function openShop() {
+            document.getElementById('shopModal').classList.remove('hidden');
+            loadShopItems();
+        }
+
+        function closeShop() {
+            document.getElementById('shopModal').classList.add('hidden');
+        }
+
+        async function loadShopItems() {
+            const shopItems = document.getElementById('shopItems');
+            shopItems.innerHTML = '<p class="text-gray-500 col-span-full text-center">Loading shop items...</p>';
+            
+            if (!currentGame) {
+                await loadGameInfo();
+            }
+
+            const myState = currentGame.boardState?.[currentUserId] || { coins: 3, buildings: [], landmarks: [] };
+            document.getElementById('myCoins').textContent = myState.coins || 3;
+
+            // Count all buildings in game
+            const allBuildings = [];
+            Object.values(currentGame.boardState || {}).forEach(state => {
+                allBuildings.push(...(state.buildings || []));
+            });
+
+            const buildingCounts = {};
+            allBuildings.forEach(building => {
+                buildingCounts[building] = (buildingCounts[building] || 0) + 1;
+            });
+
+            shopItems.innerHTML = '';
+
+            // Show all available cards
+            // Initial buildings (Wheat Field and Bakery) don't count towards supply
+            const initialBuildings = ['Wheat Field', 'Bakery'];
+            const playerCount = currentGame.players.length;
+            
+            Object.keys(MACHI_KORO_CARDS).forEach(cardName => {
+                const card = MACHI_KORO_CARDS[cardName];
+                const inGame = buildingCounts[cardName] || 0;
+                const maxSupply = card.type === 'major' ? 4 : 6;
+                
+                // Subtract initial buildings from total count for Wheat Field and Bakery
+                let adjustedInGame = inGame;
+                if (initialBuildings.includes(cardName)) {
+                    adjustedInGame = Math.max(0, inGame - playerCount);
+                }
+                
+                const available = maxSupply - adjustedInGame;
+                const canAfford = (myState.coins || 3) >= card.cost;
+                
+                // Special cards and landmarks can only be owned once
+                const specialCards = ['Stadium', 'TV Station', 'Business Center'];
+                const isSpecialCard = specialCards.includes(cardName);
+                const isLandmark = card.type === 'landmark';
+                const alreadyOwned = (isSpecialCard || isLandmark) && 
+                    ((myState.buildings || []).includes(cardName) || (myState.landmarks || []).includes(cardName));
+                
+                // For regular cards, allow multiple purchases
+                const canBuy = canAfford && available > 0 && !alreadyOwned;
+
+                const cardDiv = document.createElement('div');
+                cardDiv.className = `bg-white rounded-lg p-4 shadow-md border-2 ${canBuy ? 'border-green-300 hover:border-green-500' : 'border-gray-200 opacity-60'}`;
+                
+                cardDiv.innerHTML = `
+                    <div class="mb-3 flex items-center justify-center bg-gray-100 rounded" style="height: 200px;">
+                        <img src="/cards/${card.image}" alt="${cardName}" class="max-w-full max-h-full object-contain rounded" />
+                    </div>
+                    <h4 class="font-semibold text-sm mb-1">${cardName}</h4>
+                    <p class="text-xs text-gray-600 mb-2">Cost: ${card.cost} coins</p>
+                    <p class="text-xs text-gray-500 mb-2">Available: ${available}</p>
+                    ${card.activationNumbers.length > 0 ? 
+                        `<p class="text-xs text-gray-500 mb-2">Activates on: ${card.activationNumbers.join(', ')}</p>` : 
+                        '<p class="text-xs text-gray-500 mb-2">Landmark</p>'}
+                    ${isSpecialCard || isLandmark ? '<p class="text-xs text-orange-500 mb-2">⚠️ One per player</p>' : ''}
+                    <button 
+                        class="w-full px-3 py-2 rounded text-sm font-semibold transition-all ${
+                            canBuy ? 
+                            'bg-green-600 text-white hover:bg-green-700' : 
+                            'bg-gray-300 text-gray-500 cursor-not-allowed'
+                        }" 
+                        onclick="buyBuilding('${cardName}', ${card.cost})"
+                        ${!canBuy ? 'disabled' : ''}
+                    >
+                        ${alreadyOwned ? 'Owned' : canAfford && available > 0 ? 'Buy' : !canAfford ? 'Can\'t Afford' : 'Sold Out'}
+                    </button>
+                `;
+                
+                shopItems.appendChild(cardDiv);
+            });
+        }
+
+        function buyBuilding(buildingName, cost) {
+            if (!socket || !currentGame) return;
+            
+            // Check if it's player's turn
+            const currentTurnId = currentGame.currentTurn?.id || currentGame.currentTurn;
+            if (currentTurnId !== currentUserId) {
+                alert('It\'s not your turn!');
+                return;
+            }
+            
+            // Check if player has already bought a building this turn
+            if (hasBoughtBuilding) {
+                alert('You can only buy one building per turn!');
+                return;
+            }
+            
+            const myState = currentGame.boardState?.[currentUserId] || { coins: 3, buildings: [], landmarks: [] };
+            if (myState.coins < cost) {
+                alert('Not enough coins!');
+                return;
+            }
+
+            socket.emit('game-action', {
+                gameId,
+                action: 'building-purchased',
+                payload: { buildingName, playerId: currentUserId }
+            });
+            
+            hasBoughtBuilding = true;
+            closeShop();
+            
+            // If player had doubles, allow them to roll again after purchase
+            if (pendingDoubles) {
+                pendingDoubles = false;
+                hasRolledDice = false;
+                hasRerolled = false; // Reset reroll flag for the extra roll
+                // Show message
+                setTimeout(() => {
+                    alert('Amusement Park: Doubles! You can roll again!');
+                }, 100);
+            }
+        }
+
+        let victoryRoomId = null;
+
+        function showVictoryMessage(winnerUsername, roomId) {
+            const victoryModal = document.getElementById('victoryModal');
+            const winnerNameElement = document.getElementById('victoryWinnerName');
+            winnerNameElement.textContent = `${winnerUsername} Wins!`;
+            victoryRoomId = roomId;
+            victoryModal.classList.remove('hidden');
+        }
+
+        function goToRoom() {
+            if (victoryRoomId) {
+                window.location.href = `/room/${victoryRoomId}`;
+            } else {
+                // Fallback: go to lobby
+                window.location.href = '/lobby';
+            }
+        }
+
+        function showComingSoon(gameName) {
+            document.getElementById('comingSoonGameName').textContent = gameName;
+            document.getElementById('comingSoonOverlay').classList.remove('hidden');
+        }
+
+        // Backup button: manually cancel and return to room if auto-redirect failed
+        async function manualBackToRoom() {
+            try {
+                const cancelRes = await fetch(`/api/games/${gameId}/cancel`, {
+                    method: 'POST',
+                    credentials: 'include'
+                });
+                const data = await cancelRes.json();
+                if (cancelRes.ok && data.roomId) {
+                    window.location.href = `/room/${data.roomId}`;
+                    return;
+                }
+            } catch (e) {
+                console.error('Failed to cancel game:', e);
+            }
+            window.location.href = '/lobby';
+        }
+
+        window.onclick = function(event) {
+            const shopModal = document.getElementById('shopModal');
+            if (event.target === shopModal) {
+                closeShop();
+            }
+        }
+    </script>
+</body>
+</html>
